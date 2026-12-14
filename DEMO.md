@@ -3,7 +3,127 @@
 Step by step, both passes, every moment of the day. Each step says **what you do**, **what the
 audience sees** and **what to say**. Times in brackets are rough wall-clock durations.
 
-If you have not set things up yet, follow "Run it yourself" in the [README](README.md) first.
+- [Setup (once)](#setup-once): from an empty laptop to the 09:00 state.
+- [0. Before going live](#0-before-going-live-about-15-minutes-before): every time you present or
+  rehearse.
+- [Part 1: the DIY pass](#part-1-the-diy-pass-argo-cd--ci-glue) and
+  [Part 2: the Kargo pass](#part-2-the-kargo-pass).
+
+## Setup (once)
+
+You do this once per laptop. After a `./scripts/teardown.sh`, just run `./scripts/setup.sh` again: the token, the images and the public packages are still there, so it goes straight to the cluster.
+
+### S1. Tools (~10 min)
+
+You need Docker running (Docker Desktop, OrbStack or Docker Engine, with about 4 GB of RAM for it),
+and these tools:
+
+```shell
+brew install kind kubectl helm gh yq
+```
+
+Then the Kargo CLI, same version as `KARGO_VERSION` in [versions.env](versions.env):
+
+```shell
+# macOS on Apple silicon; for Intel use kargo-darwin-amd64, for Linux kargo-linux-<arch>
+curl -fL -o kargo https://github.com/akuity/kargo/releases/download/v1.12.8/kargo-darwin-arm64
+chmod +x kargo && sudo mv kargo /usr/local/bin/
+kargo version --client
+```
+
+Log in to GitHub with `gh` (the default `repo` and `workflow` scopes are enough):
+
+```shell
+gh auth login
+gh auth status
+```
+
+### S2. The repo (~5 min)
+
+If you are **not** the repo owner, work on your own copy:
+
+1. Fork the repo on GitHub, then open the fork's *Actions* tab and enable workflows.
+2. Clone it and point the manifests at your account:
+   ```shell
+   gh repo clone <you>/promotion-with-and-without-kargo
+   cd promotion-with-and-without-kargo
+   GH_USER=$(gh api user --jq .login)
+   grep -rl graz-dev argocd kargo deploy scripts | xargs perl -pi -e "s/graz-dev/$GH_USER/g"
+   git commit -am "Point the demo at $GH_USER" && git push
+   ```
+
+If you are the owner, just `cd` into your clone and `git pull`.
+
+### S3. Kargo's GitHub token (~3 min)
+
+Kargo commits, pushes and opens the prod PR with its own token.
+
+1. Open https://github.com/settings/personal-access-tokens/new (a *fine-grained* token).
+2. **Token name** `kargo-one-release`, **Expiration** after your webinar date, **Resource owner** your
+   account.
+3. **Repository access** → *Only select repositories* → `promotion-with-and-without-kargo`.
+4. **Repository permissions** → **Contents: Read and write**, **Pull requests: Read and write**.
+5. *Generate token* and copy it.
+
+### S4. Save the token in `.env` (~1 min)
+
+At the repo root, create a file named `.env` with one line (no spaces, no quotes):
+
+```
+GITHUB_PAT=github_pat_...
+```
+
+`.env` is git-ignored: it never leaves your laptop. `setup.sh` reads it every time.
+
+### S5. First run of `setup.sh` (~10 min)
+
+```shell
+./scripts/setup.sh
+```
+
+It:
+1. lets GitHub Actions open PRs in the repo (needed by `promote.yaml`);
+2. runs the `release` workflow for `1.1.0`, `1.2.0` and `1.0.0` (the DIY images) and the
+   `land-image` workflow for `1.0.0` (the Kargo image). Each run prints its link;
+3. **stops** with `ERROR: make https://github.com/users/<you>/packages/container/package/one-release-diy public ...`.
+
+That error is expected the first time: GitHub creates new packages as private, and only you can change
+that.
+
+### S6. Make both image packages public (~2 min)
+
+For `one-release-diy` and then `one-release-kargo`:
+
+1. Open `https://github.com/users/<you>/packages/container/package/<package>`.
+2. Right column → **Package settings**.
+3. Bottom of the page, *Danger Zone* → **Change visibility** → **Public** → type the package name →
+   confirm.
+
+### S7. Second run of `setup.sh` (~10 min)
+
+```shell
+./scripts/setup.sh
+```
+
+This time it goes all the way:
+1. creates the kind cluster `one-release` and pre-loads the smoke-test image;
+2. installs cert-manager, Argo CD, Argo Rollouts and Kargo;
+3. applies the six Argo CD Applications and the Kargo Project, Git credential, Warehouse,
+   PromotionTask, AnalysisTemplate and Stages;
+4. resets the DIY world (`reset-diy.sh`) and the Kargo world (`reset-kargo.sh`). Along the way it
+   promotes the baseline Freight through dev, staging and prod, and merges the prod PR by itself.
+
+It ends with `Ready` and the list of URLs.
+
+### S8. Check the 09:00 state
+
+- All six app tabs (http://localhost:30081–30083 and http://localhost:30091–30093) are **blue
+  `v1.0.0`**, `PAYMENT_PROVIDER: not set`, checkout ✅.
+- Argo CD (http://localhost:31080, `admin` / `admin`): six Applications, all *Synced* and *Healthy*.
+- Kargo (http://localhost:31081, password `admin`) → project `one-release`: one Freight, in dev,
+  staging and prod, verified in dev and staging.
+
+`setup.sh` is safe to run again at any time: it skips what is already there.
 
 ## 0. Before going live (about 15 minutes before)
 
