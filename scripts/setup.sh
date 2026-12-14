@@ -5,7 +5,9 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 require_tools
 require_gh_scopes
-: "${GITHUB_PAT:?set GITHUB_PAT to the fine-grained GitHub token for Kargo, see README}"
+# GITHUB_PAT can live in .env at the repo root (git-ignored), so it survives teardown.sh.
+if [ -f "$ROOT/.env" ]; then set -a; source "$ROOT/.env"; set +a; fi
+: "${GITHUB_PAT:?set GITHUB_PAT in .env or in the environment, see README}"
 
 step "Allowing GitHub Actions to open pull requests (needed by promote.yaml)"
 gh api -X PUT "repos/$REPO/actions/permissions/workflow" -F can_approve_pull_request_reviews=true

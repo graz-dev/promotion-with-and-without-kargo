@@ -1,0 +1,2 @@
+# Local secrets for scripts/setup.sh (GITHUB_PAT). Never commit.
+.env

@@ -76,8 +76,10 @@ Argo CD: http://localhost:31080 (`admin` / `admin`). Kargo: http://localhost:310
    your fork, with *Contents: Read and write* and *Pull requests: Read and write*. Kargo uses it to
    commit, push and open the prod PR. It is stored only in the cluster, never in Git.
 4. **Run setup:**
+   Save the token in a `.env` file at the repo root. It is git-ignored and `setup.sh` reads it every
+   time, so it survives `teardown.sh`:
    ```shell
-   export GITHUB_PAT=<the token from step 3>
+   read -rs GITHUB_PAT && printf 'GITHUB_PAT=%s\n' "$GITHUB_PAT" > .env && chmod 600 .env
    ./scripts/setup.sh
    ```
    The first run builds the three DIY images with the `release` workflow, copies `v1.0.0` into the
