@@ -12,12 +12,12 @@ patches:
     kind: Service
     name: one-release
 configMapGenerator:
-- name: one-release-config
+- envs:
+  - app.env
   literals:
   - ENV_NAME=diy-dev
-  envs:
-  - app.env
+  name: one-release-config
 images:
 - name: one-release
   newName: ghcr.io/graz-dev/one-release-diy
-  newTag: v1.0.0
+  newTag: v1.1.0
