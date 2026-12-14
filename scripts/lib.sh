@@ -43,13 +43,14 @@ kc() { kubectl --context "$CONTEXT" "$@"; }
 run_workflow() {
   local file=$1 name=$2 before id=""; shift 2
   before="$(latest_run "$file")"
-  gh workflow run "$file" --repo "$REPO" "$@"
+  gh workflow run "$file" --repo "$REPO" "$@" >/dev/null
   for _ in $(seq 1 30); do
     [ "$(latest_run "$file")" -gt "$before" ] && id="$(latest_run "$file")" && break
     sleep 2
   done
   [ -n "$id" ] || die "$name did not start"
-  echo "$name: https://github.com/$REPO/actions/runs/$id"
+  echo "$name started:"
+  echo "  https://github.com/$REPO/actions/runs/$id"
   gh run watch "$id" --repo "$REPO" --exit-status >/dev/null || die "$name failed"
 }
 latest_run() {
