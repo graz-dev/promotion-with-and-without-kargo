@@ -1,0 +1,120 @@
+# dev: takes new Freight straight from the Warehouse (and auto-promotes, see project.yaml).
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: dev
+  namespace: one-release
+spec:
+  requestedFreight:
+  - origin:
+      kind: Warehouse
+      name: one-release
+    sources:
+      direct: true
+  promotionTemplate:
+    spec:
+      steps:
+      - task:
+          name: promote
+  verification:
+    analysisTemplates:
+    - name: smoke-test
+    args:
+    - name: stage
+      value: ${{ ctx.stage }}
+---
+# staging: only Freight that passed verification in dev.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: staging
+  namespace: one-release
+spec:
+  requestedFreight:
+  - origin:
+      kind: Warehouse
+      name: one-release
+    sources:
+      stages:
+      - dev
+  promotionTemplate:
+    spec:
+      steps:
+      - task:
+          name: promote
+  verification:
+    analysisTemplates:
+    - name: smoke-test
+    args:
+    - name: stage
+      value: ${{ ctx.stage }}
+---
+# prod: only Freight that passed verification in staging, and through a reviewed PR.
+# Same steps as the promote task, except git-push / git-open-pr / git-wait-for-pr.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: prod
+  namespace: one-release
+spec:
+  requestedFreight:
+  - origin:
+      kind: Warehouse
+      name: one-release
+    sources:
+      stages:
+      - staging
+  promotionTemplate:
+    spec:
+      vars:
+      - name: repoURL
+        value: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+      - name: imageRepo
+        value: ghcr.io/graz-dev/one-release-kargo
+      steps:
+      - uses: git-clone
+        config:
+          repoURL: ${{ vars.repoURL }}
+          checkout:
+          - commit: ${{ commitFrom(vars.repoURL).ID }}
+            path: ./src
+          - branch: main
+            path: ./out
+      - uses: copy
+        config:
+          inPath: ./src/config/app.env
+          outPath: ./out/deploy/kargo/${{ ctx.stage }}/app.env
+      - uses: kustomize-set-image
+        config:
+          path: ./out/deploy/kargo/${{ ctx.stage }}
+          images:
+          - image: one-release
+            newName: ${{ vars.imageRepo }}
+            tag: ${{ imageFrom(vars.imageRepo).Tag }}
+      - uses: git-commit
+        config:
+          path: ./out
+          message: "kargo: ${{ ctx.stage }} -> ${{ imageFrom(vars.imageRepo).Tag }}"
+      # Push to a new branch and open a PR into main, instead of pushing to main.
+      - uses: git-push
+        as: push
+        config:
+          path: ./out
+          generateTargetBranch: true
+      - uses: git-open-pr
+        as: open-pr
+        config:
+          repoURL: ${{ vars.repoURL }}
+          sourceBranch: ${{ outputs.push.branch }}
+          targetBranch: main
+          title: "kargo: promote ${{ imageFrom(vars.imageRepo).Tag }} to prod"
+      # The promotion waits here until a person merges the PR.
+      - uses: git-wait-for-pr
+        if: ${{ status('open-pr') != 'Skipped' }}
+        config:
+          repoURL: ${{ vars.repoURL }}
+          prNumber: ${{ outputs['open-pr'].pr.id }}
+      - uses: argocd-update
+        config:
+          apps:
+          - name: kargo-${{ ctx.stage }}

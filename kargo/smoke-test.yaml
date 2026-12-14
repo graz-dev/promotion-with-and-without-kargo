@@ -1,0 +1,32 @@
+# Release health, not Kubernetes health: call /api/checkout a few times.
+# Argo Rollouts syntax: {{ }} expressions, not ${{ }}.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: smoke-test
+  namespace: one-release
+spec:
+  args:
+  - name: stage
+  metrics:
+  - name: checkout
+    provider:
+      job:
+        spec:
+          backoffLimit: 0
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+              - name: curl
+                image: curlimages/curl:8.24.0
+                command: [sh, -c]
+                args:
+                - |
+                  set -e
+                  for i in 1 2 3; do
+                    curl --fail-with-body --silent --show-error \
+                      http://one-release.kargo-{{args.stage}}.svc.cluster.local/api/checkout
+                    echo
+                    sleep 5
+                  done

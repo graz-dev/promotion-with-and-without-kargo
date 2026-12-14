@@ -1,0 +1,67 @@
+# Kargo world. The annotation lets the matching Kargo Stage sync its Application.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-dev
+  namespace: argocd
+  annotations:
+    kargo.akuity.io/authorized-stage: one-release:dev
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/kargo/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargo-dev
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-staging
+  namespace: argocd
+  annotations:
+    kargo.akuity.io/authorized-stage: one-release:staging
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/kargo/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargo-staging
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-prod
+  namespace: argocd
+  annotations:
+    kargo.akuity.io/authorized-stage: one-release:prod
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/kargo/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargo-prod
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true

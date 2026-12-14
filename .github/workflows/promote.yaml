@@ -1,0 +1,46 @@
+name: promote
+run-name: promote ${{ inputs.from }} -> ${{ inputs.to }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      from: {type: choice, options: [dev, staging]}
+      to: {type: choice, options: [staging, prod]}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the image tag in ${{ inputs.from }}
+        id: source
+        run: echo "tag=$(yq '.images[] | select(.name == "one-release") | .newTag' deploy/diy/${{ inputs.from }}/kustomization.yaml)" >> "$GITHUB_OUTPUT"
+
+      - name: Set it in ${{ inputs.to }}
+        working-directory: deploy/diy/${{ inputs.to }}
+        run: kustomize edit set image one-release=ghcr.io/${{ github.repository_owner }}/one-release-diy:${{ steps.source.outputs.tag }}
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "diy: ${{ inputs.to }} -> ${{ steps.source.outputs.tag }}"
+
+      - name: Push to main (staging)
+        if: inputs.to == 'staging'
+        run: git push origin HEAD:main
+
+      - name: Open a PR (prod)
+        if: inputs.to == 'prod'
+        run: |
+          git push origin HEAD:refs/heads/diy/promote-prod-${{ steps.source.outputs.tag }}
+          gh pr create --base main --head diy/promote-prod-${{ steps.source.outputs.tag }} \
+            --title "diy: promote ${{ steps.source.outputs.tag }} to prod" \
+            --body "Promotes ${{ steps.source.outputs.tag }} from ${{ inputs.from }} to prod."

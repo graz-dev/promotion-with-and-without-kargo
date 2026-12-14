@@ -1,0 +1,48 @@
+# How dev and staging are promoted: commit straight to main, then sync Argo CD.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: promote
+  namespace: one-release
+spec:
+  vars:
+  - name: repoURL
+    value: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+  - name: imageRepo
+    value: ghcr.io/graz-dev/one-release-kargo
+  steps:
+  # 1. The Freight's config commit in ./src, the branch we write to in ./out.
+  - uses: git-clone
+    config:
+      repoURL: ${{ vars.repoURL }}
+      checkout:
+      - commit: ${{ commitFrom(vars.repoURL).ID }}
+        path: ./src
+      - branch: main
+        path: ./out
+  # 2. The config travels with the Freight.
+  - uses: copy
+    config:
+      inPath: ./src/config/app.env
+      outPath: ./out/deploy/kargo/${{ ctx.stage }}/app.env
+  # 3. So does the image.
+  - uses: kustomize-set-image
+    config:
+      path: ./out/deploy/kargo/${{ ctx.stage }}
+      images:
+      - image: one-release
+        newName: ${{ vars.imageRepo }}
+        tag: ${{ imageFrom(vars.imageRepo).Tag }}
+  # 4. One commit with both changes.
+  - uses: git-commit
+    config:
+      path: ./out
+      message: "kargo: ${{ ctx.stage }} -> ${{ imageFrom(vars.imageRepo).Tag }}"
+  - uses: git-push
+    config:
+      path: ./out
+  # 5. Sync the Stage's Argo CD Application now, instead of waiting for the next poll.
+  - uses: argocd-update
+    config:
+      apps:
+      - name: kargo-${{ ctx.stage }}

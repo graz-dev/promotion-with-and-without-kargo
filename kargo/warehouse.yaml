@@ -1,0 +1,19 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: one-release
+  namespace: one-release
+spec:
+  subscriptions:
+  # The app image: newest 1.x release.
+  - image:
+      repoURL: ghcr.io/graz-dev/one-release-kargo
+      imageSelectionStrategy: SemVer
+      constraint: ^1.0.0
+      discoveryLimit: 5
+  # The app config: only commits that touch config/ count.
+  - git:
+      repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+      branch: main
+      includePaths:
+      - config

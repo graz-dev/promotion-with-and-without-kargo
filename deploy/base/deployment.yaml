@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: one-release
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: one-release
+  template:
+    metadata:
+      labels:
+        app: one-release
+    spec:
+      containers:
+      - name: app
+        image: one-release
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: one-release-config
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 2
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi

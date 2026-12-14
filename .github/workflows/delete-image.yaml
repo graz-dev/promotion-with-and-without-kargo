@@ -1,0 +1,29 @@
+name: delete-image
+run-name: delete-image ${{ inputs.tags }}
+
+# Demo plumbing for scripts/reset-kargo.sh: removes tags from one-release-kargo,
+# so the Kargo Warehouse no longer sees them.
+on:
+  workflow_dispatch:
+    inputs:
+      tags: {description: "Tags to delete, space separated, e.g. v1.1.0 v1.2.0", required: true}
+
+permissions:
+  packages: write
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAGS: ${{ inputs.tags }}
+      VERSIONS: /users/${{ github.repository_owner }}/packages/container/one-release-kargo/versions
+    steps:
+      - name: Delete the tags
+        run: |
+          for tag in $TAGS; do
+            for id in $(gh api --paginate "$VERSIONS" --jq ".[] | select(.metadata.container.tags | index(\"$tag\")) | .id"); do
+              gh api -X DELETE "$VERSIONS/$id"
+              echo "deleted $tag"
+            done
+          done

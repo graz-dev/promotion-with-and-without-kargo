@@ -1,0 +1,16 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: one-release
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata:
+  name: one-release
+  namespace: one-release
+spec:
+  promotionPolicies:
+  # Only dev auto-promotes. Staging and prod are promoted by a person.
+  - stageSelector:
+      name: dev
+    autoPromotionEnabled: true

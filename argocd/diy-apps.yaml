@@ -1,0 +1,61 @@
+# DIY world: Argo CD + GitHub Actions. Same as kargo-apps.yaml, minus the Kargo annotation.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: diy-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/diy/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: diy-dev
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: diy-staging
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/diy/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: diy-staging
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: diy-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/graz-dev/promotion-with-and-without-kargo.git
+    targetRevision: main
+    path: deploy/diy/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: diy-prod
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+    - CreateNamespace=true
