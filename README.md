@@ -104,48 +104,8 @@ pull requests"*, which `promote.yaml` needs to open the prod PR. It is safe to r
 
 ## Presenter notes
 
-### Before going live
-
-1. `./scripts/reset-diy.sh` and `./scripts/reset-kargo.sh`.
-2. Make sure `one-release-diy` has `v1.1.0` and `v1.2.0` (`setup.sh` builds them; otherwise run the
-   `release` workflow once for each, then `reset-diy.sh` again).
-3. 09:00 DIY state, fresh: commit `PAYMENT_PROVIDER=acme-pay` to `deploy/diy/dev/app.env`, then run
-   the `release` workflow with version `1.1.0`. Keep that run open in a tab.
-4. Open the six app tabs, Argo CD and Kargo.
-
-### DIY pass, live
-
-- **09:00**: show the release run and its commit `diy: dev -> v1.1.0`. Dev is green and checkout works.
-- **11:00**: run `promote` with *from* `dev`, *to* `staging`. Staging turns green, checkout is ❌ 500,
-  and Argo CD shows `diy-staging` *Healthy* and *Synced*. Fix it by hand: add `PAYMENT_PROVIDER=acme-pay`
-  to `deploy/diy/staging/app.env` on `main`.
-- **13:55 → 14:00**: run `release` for `1.2.0` (or show a run you started earlier), dev turns red. Then
-  run `promote` dev → staging "because dev looked fine this morning": staging is now red. Roll back:
-  `git pull && git log --oneline -- deploy/diy/staging`, find `diy: staging -> v1.2.0` among the bot
-  commits and the hand-made config commit, `git revert <sha> && git push`.
-- **16:00**: run `promote` staging → prod. It opens the PR `diy: promote v1.1.0 to prod` with only
-  the tag. "This time I remembered, because it broke this morning": edit `deploy/diy/prod/app.env`
-  on the PR branch and add the line. Approve, merge.
-- **17:30**: "What runs in prod, and was it tested?" The answer is spread over Argo CD (an image tag),
-  `git log` and the Actions runs.
-
-### Kargo pass, live
-
-- **09:00**: commit `PAYMENT_PROVIDER=acme-pay` to `config/app.env` and right away run
-  `./scripts/land-image.sh 1.1.0`. Click *Refresh* on the Warehouse. One new Freight holds both the
-  image `v1.1.0` and the config commit. Dev auto-promotes it and the smoke test passes.
-- **11:00**: promote that Freight to staging. Image and config arrive together, and verification
-  passes.
-- **14:00**: `./scripts/land-image.sh 1.2.0`, *Refresh*. Dev auto-promotes `v1.2.0` and the smoke test
-  fails (open the verification to show the 500). Staging's Freight list does not offer `v1.2.0`.
-  Roll dev back by promoting the `v1.1.0` Freight to dev. Kargo pauses dev auto-promotion, so
-  `v1.2.0` does not come back.
-- **16:00**: promote the `v1.1.0` Freight to prod (only Freight verified in staging can be picked).
-  Kargo opens `kargo: promote v1.1.0 to prod`: one diff with the image tag and `PAYMENT_PROVIDER`.
-  Review it and merge. Kargo then syncs prod. GitHub doesn't let you approve a PR opened with your
-  own token. With a GitHub App or bot credential, a reviewer can approve it.
-- **17:30**: the Freight timeline shows which Freight is in each Stage, where it was verified, and who
-  promoted it and when.
+The step-by-step runbook for both passes, with what to click, what the audience sees and what to
+say at each moment, is in **[DEMO.md](DEMO.md)**.
 
 ## Demo plumbing (not a practice to copy)
 
