@@ -26,6 +26,7 @@ spec:
                   set -e
                   for i in 1 2 3; do
                     curl --fail-with-body --silent --show-error \
+                      --connect-timeout 5 --retry 3 --retry-connrefused --retry-delay 2 \
                       http://one-release.kargo-{{args.stage}}.svc.cluster.local/api/checkout
                     echo
                     sleep 5
