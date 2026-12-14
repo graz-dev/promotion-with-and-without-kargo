@@ -82,14 +82,14 @@ Argo CD: http://localhost:31080 (`admin` / `admin`). Kargo: http://localhost:310
    read -rs GITHUB_PAT && printf 'GITHUB_PAT=%s\n' "$GITHUB_PAT" > .env && chmod 600 .env
    ./scripts/setup.sh
    ```
-   The first run builds the three DIY images with the `release` workflow, copies `v1.0.0` into the
-   Kargo package with the `land-image` workflow, and stops with a message: GitHub creates new
-   packages as private, and only you can change that (there is no API for it).
-5. **Make both packages public**, once: on GitHub, *Packages* → `one-release-diy` and
-   `one-release-kargo` → *Package settings* → *Change visibility* → *Public*. Then run
-   `./scripts/setup.sh` again. It creates the kind cluster, installs cert-manager, Argo CD,
-   Argo Rollouts and Kargo, and brings both worlds to 09:00: `v1.0.0` everywhere, no
-   `PAYMENT_PROVIDER`.
+   It builds the three DIY images with the `release` workflow, copies `v1.0.0` into the Kargo package
+   with the `land-image` workflow, creates the kind cluster, installs cert-manager, Argo CD, Argo
+   Rollouts and Kargo, and brings both worlds to 09:00: `v1.0.0` everywhere, no `PAYMENT_PROVIDER`.
+   It ends with `Ready`.
+5. **Only if `setup.sh` stops asking you to make a package public**: on GitHub, *Packages* →
+   `one-release-diy` / `one-release-kargo` → *Package settings* → *Change visibility* → *Public*, then
+   run `./scripts/setup.sh` again. Packages created by a public repo's workflows are usually public
+   already.
 
 `setup.sh` also turns on *Settings → Actions → General → "Allow GitHub Actions to create and approve
 pull requests"*, which `promote.yaml` needs to open the prod PR. It is safe to run again at any time.

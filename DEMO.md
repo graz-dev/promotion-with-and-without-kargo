@@ -75,7 +75,7 @@ GITHUB_PAT=github_pat_...
 
 `.env` is git-ignored: it never leaves your laptop. `setup.sh` reads it every time.
 
-### S5. First run of `setup.sh` (~10 min)
+### S5. Run `setup.sh` (~15 min)
 
 ```shell
 ./scripts/setup.sh
@@ -85,37 +85,30 @@ It:
 1. lets GitHub Actions open PRs in the repo (needed by `promote.yaml`);
 2. runs the `release` workflow for `1.1.0`, `1.2.0` and `1.0.0` (the DIY images) and the
    `land-image` workflow for `1.0.0` (the Kargo image). Each run prints its link;
-3. **stops** with `ERROR: make https://github.com/users/<you>/packages/container/package/one-release-diy public ...`.
+3. checks that both image packages are public;
+4. creates the kind cluster `one-release` and pre-loads the smoke-test image;
+5. installs cert-manager, Argo CD, Argo Rollouts and Kargo;
+6. applies the six Argo CD Applications and the Kargo Project, Git credential, Warehouse,
+   PromotionTask, AnalysisTemplate and Stages;
+7. resets the DIY world (`reset-diy.sh`) and the Kargo world (`reset-kargo.sh`), promoting the
+   baseline Freight through dev, staging and prod (merging the prod PR if one is needed).
 
-That error is expected the first time: GitHub creates new packages as private, and only you can change
-that.
+It ends with `Ready` and the list of URLs. Nothing else to do by hand: go to S7.
 
-### S6. Make both image packages public (~2 min)
+### S6. Only if `setup.sh` stopped at "make ... public"
 
-For `one-release-diy` and then `one-release-kargo`:
+Packages created by this public repo's workflows are normally public already. If your account's
+settings made them private, `setup.sh` stops at step 3 with
+`ERROR: make https://github.com/users/<you>/packages/container/package/<package> public ...`.
+For each package it names:
 
-1. Open `https://github.com/users/<you>/packages/container/package/<package>`.
-2. Right column → **Package settings**.
-3. Bottom of the page, *Danger Zone* → **Change visibility** → **Public** → type the package name →
+1. Open that URL → right column → **Package settings**.
+2. Bottom of the page, *Danger Zone* → **Change visibility** → **Public** → type the package name →
    confirm.
 
-### S7. Second run of `setup.sh` (~10 min)
+Then run `./scripts/setup.sh` again. It skips the images already built and goes on.
 
-```shell
-./scripts/setup.sh
-```
-
-This time it goes all the way:
-1. creates the kind cluster `one-release` and pre-loads the smoke-test image;
-2. installs cert-manager, Argo CD, Argo Rollouts and Kargo;
-3. applies the six Argo CD Applications and the Kargo Project, Git credential, Warehouse,
-   PromotionTask, AnalysisTemplate and Stages;
-4. resets the DIY world (`reset-diy.sh`) and the Kargo world (`reset-kargo.sh`). Along the way it
-   promotes the baseline Freight through dev, staging and prod, and merges the prod PR by itself.
-
-It ends with `Ready` and the list of URLs.
-
-### S8. Check the 09:00 state
+### S7. Check the 09:00 state
 
 - All six app tabs (http://localhost:30081–30083 and http://localhost:30091–30093) are **blue
   `v1.0.0`**, `PAYMENT_PROVIDER: not set`, checkout ✅.
