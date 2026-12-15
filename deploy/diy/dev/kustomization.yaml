@@ -20,4 +20,4 @@ configMapGenerator:
 images:
 - name: one-release
   newName: ghcr.io/graz-dev/one-release-diy
-  newTag: v1.1.0
+  newTag: v1.2.0
